@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>日南國小運動會學生離校即時統計</title>
+<link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+
+<!-- ===== 管理員登入畫面（未登入不顯示任何資料） ===== -->
+<section id="loginView" class="login-view" aria-labelledby="loginTitle">
+  <div class="login-card">
+    <div class="login-badge" aria-hidden="true">學務處</div>
+    <h1 id="loginTitle">日南國小運動會<br>學生離校即時統計</h1>
+    <p class="login-subtitle">管理員登入</p>
+
+    <div id="configWarning" class="alert alert-warning" role="alert" hidden>
+      <strong>尚未設定 API 網址。</strong>
+      請先在 <code>js/config.js</code> 的 <code>API_URL</code> 填入後端 API 網址，再重新整理本頁。目前無法登入，也不會顯示任何資料。
+    </div>
+
+    <form id="loginForm" novalidate>
+      <label for="adminCodeInput">管理員代碼</label>
+      <input id="adminCodeInput" name="adminCode" type="password"
+             autocomplete="current-password" inputmode="text"
+             placeholder="請輸入管理員代碼" required>
+      <div id="loginError" class="alert alert-error" role="alert" hidden></div>
+      <button id="loginButton" type="submit" class="btn btn-primary btn-block">登入</button>
+    </form>
+    <p class="login-note">登入後每 10 秒自動更新統計資料。</p>
+  </div>
+</section>
+
+<!-- ===== 儀表板（登入驗證成功後才顯示） ===== -->
+<div id="dashboardView" hidden>
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1>日南國小運動會學生離校即時統計</h1>
+      <p class="topbar-sub">學務處儀表板</p>
+    </div>
+    <div class="topbar-actions">
+      <div class="update-info">
+        <span id="liveDot" class="live-dot" aria-hidden="true"></span>
+        <span>最後更新：<time id="lastUpdated">—</time></span>
+        <span class="update-hint">（每 10 秒自動更新）</span>
+      </div>
+      <button id="refreshButton" type="button" class="btn btn-refresh">⟳ 手動刷新</button>
+      <button id="logoutButton" type="button" class="btn btn-logout">登出</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="fetchError" class="alert alert-error" role="alert" hidden></div>
+
+    <!-- 統計卡 -->
+    <section class="stats-grid" aria-label="即時統計">
+      <article class="stat-card stat-total">
+        <h2>全校學生總人數</h2>
+        <p class="stat-number" id="statTotalStudents">—</p>
+        <p class="stat-unit">人</p>
+      </article>
+      <article class="stat-card stat-left">
+        <h2>今日累計離校人數</h2>
+        <p class="stat-number" id="statUniqueLeft">—</p>
+        <p class="stat-unit">人（不重複計算）</p>
+      </article>
+      <article class="stat-card stat-not-returned">
+        <h2>目前尚未返校</h2>
+        <p class="stat-number" id="statNotReturned">—</p>
+        <p class="stat-unit">人</p>
+      </article>
+      <article class="stat-card stat-returned">
+        <h2>已返校</h2>
+        <p class="stat-number" id="statReturned">—</p>
+        <p class="stat-unit">人</p>
+      </article>
+      <article class="stat-card stat-reports">
+        <h2>今日通報總筆數</h2>
+        <p class="stat-number" id="statTotalReports">—</p>
+        <p class="stat-unit">筆</p>
+      </article>
+    </section>
+
+    <!-- 圖表 -->
+    <section class="charts-grid">
+      <article class="panel panel-bar">
+        <div class="panel-header">
+          <h2>各班級學生離校人數統計</h2>
+          <div class="toggle-group" role="group" aria-label="長條圖顯示切換">
+            <button type="button" class="toggle-btn is-active" id="toggleUniqueLeft"
+                    data-mode="uniqueLeft" aria-pressed="true">累計離校</button>
+            <button type="button" class="toggle-btn" id="toggleNotReturned"
+                    data-mode="notReturned" aria-pressed="false">尚未返校</button>
+          </div>
+        </div>
+        <div class="chart-wrap chart-wrap-bar">
+          <canvas id="classChart" aria-label="各班級學生離校人數長條圖" role="img"></canvas>
+        </div>
+        <p id="classChartEmpty" class="empty-note" hidden>目前尚無班級離校資料。</p>
+      </article>
+
+      <article class="panel panel-pie">
+        <div class="panel-header">
+          <h2>學生離校原因分布</h2>
+        </div>
+        <div class="chart-wrap chart-wrap-pie">
+          <canvas id="reasonChart" aria-label="學生離校原因分布圓餅圖" role="img"></canvas>
+        </div>
+        <ul id="reasonLegend" class="reason-legend"></ul>
+        <p id="reasonChartEmpty" class="empty-note" hidden>目前尚無離校原因資料。</p>
+      </article>
+    </section>
+
+    <!-- 動態清單 -->
+    <section class="panel panel-records" aria-labelledby="recordsTitle">
+      <div class="panel-header">
+        <h2 id="recordsTitle">離校通報動態清單</h2>
+        <p class="records-count" id="recordsCount"></p>
+      </div>
+
+      <div class="filters" aria-label="搜尋篩選">
+        <div class="filter-field">
+          <label for="filterClass">班級</label>
+          <select id="filterClass">
+            <option value="">全部班級</option>
+          </select>
+        </div>
+        <div class="filter-field filter-field-name">
+          <label for="filterName">學生姓名</label>
+          <input id="filterName" type="search" placeholder="輸入姓名搜尋" autocomplete="off">
+        </div>
+        <div class="filter-field">
+          <label for="filterReason">離校原因</label>
+          <select id="filterReason">
+            <option value="">全部原因</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filterStatus">狀態</label>
+          <select id="filterStatus">
+            <option value="">全部狀態</option>
+            <option value="尚未返校">尚未返校</option>
+            <option value="已返校">已返校</option>
+          </select>
+        </div>
+        <button id="clearFiltersButton" type="button" class="btn btn-clear">清除篩選</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="records-table">
+          <thead>
+            <tr>
+              <th scope="col">通報時間</th>
+              <th scope="col">班級</th>
+              <th scope="col">座號</th>
+              <th scope="col">學生姓名</th>
+              <th scope="col">離校原因</th>
+              <th scope="col">通報教師</th>
+              <th scope="col">狀態</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+        <p id="recordsEmpty" class="empty-note" hidden>沒有符合條件的通報紀錄。</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>

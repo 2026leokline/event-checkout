@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>返校登記（教師端）</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="app-header">
+      <h1>返校登記</h1>
+      <p class="subtitle">學生返校後，登記該筆離校紀錄已返校</p>
+      <nav class="nav-links" aria-label="功能切換">
+        <a href="index.html">離校通報</a>
+        <a href="return.html" aria-current="page">返校登記</a>
+      </nav>
+    </header>
+
+    <div id="configWarning" class="banner banner-warning" role="alert" hidden>
+      尚未設定 API URL，請依 README 部署後填入 js/config.js
+    </div>
+    <div id="globalError" class="banner banner-error" role="alert" hidden></div>
+
+    <!-- 填寫區 -->
+    <div id="formSection">
+      <section class="card" aria-labelledby="studentHeading">
+        <h2 id="studentHeading"><span class="step-badge">1</span>查詢未返校紀錄</h2>
+        <div class="field">
+          <label class="field-label" for="className">班級</label>
+          <input type="text" id="className" name="className" autocomplete="off"
+                 placeholder="例如：301" enterkeyhint="next">
+        </div>
+        <div class="field">
+          <label class="field-label" for="seatNo">座號</label>
+          <input type="text" id="seatNo" name="seatNo" inputmode="numeric" autocomplete="off"
+                 placeholder="例如：5" enterkeyhint="search">
+        </div>
+        <button type="button" class="btn" id="lookupBtn">查詢未返校紀錄</button>
+        <div id="lookupError" class="banner banner-error" role="alert" hidden></div>
+        <div id="studentResult" class="result-box" hidden>
+          <p class="result-label">學生姓名</p>
+          <p class="student-name" id="studentName"></p>
+          <p id="studentMeta"></p>
+        </div>
+      </section>
+
+      <section class="card" id="recordsSection" aria-labelledby="recordsHeading" hidden>
+        <h2 id="recordsHeading"><span class="step-badge">2</span>選擇要登記返校的紀錄</h2>
+        <p class="hint" id="recordsHint">若有多筆，請分別選擇、逐筆登記。</p>
+        <fieldset class="choice-list" id="recordList">
+          <legend>未返校紀錄</legend>
+        </fieldset>
+        <div id="noRecords" class="banner banner-success" hidden>
+          此學生目前沒有未返校紀錄。
+        </div>
+        <div id="recordError" class="banner banner-error" role="alert" hidden></div>
+      </section>
+
+      <section class="card" aria-labelledby="teacherHeading">
+        <h2 id="teacherHeading"><span class="step-badge">3</span>登記教師</h2>
+        <div class="field">
+          <label class="field-label" for="teacherCode">教師代碼</label>
+          <input type="password" id="teacherCode" name="teacherCode" autocomplete="off"
+                 placeholder="請輸入教師代碼" enterkeyhint="done">
+          <p class="hint">輸入後按「驗證教師」，確認姓名正確再登記。</p>
+        </div>
+        <button type="button" class="btn" id="verifyTeacherBtn">驗證教師</button>
+        <div id="teacherError" class="banner banner-error" role="alert" hidden></div>
+        <div id="teacherResult" class="result-box" hidden>
+          <p class="result-label">登記人員</p>
+          <p class="teacher-name" id="teacherName"></p>
+          <p id="teacherRole"></p>
+        </div>
+      </section>
+
+      <button type="button" class="btn btn-primary" id="toConfirmBtn">下一步：確認返校登記</button>
+    </div>
+
+    <!-- 確認區 -->
+    <section class="card" id="confirmSection" aria-labelledby="confirmHeading" hidden>
+      <h2 id="confirmHeading">確認登記返校</h2>
+      <p>請確認以下資料正確，再按「確認登記返校」。</p>
+      <ul class="detail-list">
+        <li>
+          <span class="detail-key">班級</span>
+          <span class="detail-value" id="confirmClassName"></span>
+        </li>
+        <li>
+          <span class="detail-key">座號</span>
+          <span class="detail-value" id="confirmSeatNo"></span>
+        </li>
+        <li>
+          <span class="detail-key">學生姓名</span>
+          <span class="detail-value student-name" id="confirmStudentName"></span>
+        </li>
+        <li>
+          <span class="detail-key">離校紀錄編號</span>
+          <span class="detail-value" id="confirmRecordId"></span>
+        </li>
+        <li>
+          <span class="detail-key">離校通報時間</span>
+          <span class="detail-value" id="confirmRecordTime"></span>
+        </li>
+        <li>
+          <span class="detail-key">離校原因</span>
+          <span class="detail-value" id="confirmReason"></span>
+        </li>
+        <li id="confirmOtherRow" hidden>
+          <span class="detail-key">其他原因補充</span>
+          <span class="detail-value" id="confirmOtherReason"></span>
+        </li>
+        <li>
+          <span class="detail-key">原通報人員</span>
+          <span class="detail-value" id="confirmRecordTeacher"></span>
+        </li>
+        <li>
+          <span class="detail-key">登記人員</span>
+          <span class="detail-value" id="confirmTeacherName"></span>
+        </li>
+      </ul>
+      <div id="submitError" class="banner banner-error" role="alert" hidden></div>
+      <div class="btn-stack">
+        <button type="button" class="btn btn-success" id="submitBtn">確認登記返校</button>
+        <button type="button" class="btn btn-secondary" id="backToFormBtn">返回修改</button>
+      </div>
+    </section>
+
+    <!-- 完成區 -->
+    <section class="card" id="doneSection" aria-labelledby="doneHeading" hidden>
+      <p class="done-icon">✓ 返校登記完成</p>
+      <h2 id="doneHeading">已成功登記返校</h2>
+      <ul class="detail-list">
+        <li>
+          <span class="detail-key">紀錄編號</span>
+          <span class="detail-value" id="doneId"></span>
+        </li>
+        <li>
+          <span class="detail-key">返校時間</span>
+          <span class="detail-value" id="doneReturnTime"></span>
+        </li>
+        <li>
+          <span class="detail-key">班級</span>
+          <span class="detail-value" id="doneClassName"></span>
+        </li>
+        <li>
+          <span class="detail-key">座號</span>
+          <span class="detail-value" id="doneSeatNo"></span>
+        </li>
+        <li>
+          <span class="detail-key">學生姓名</span>
+          <span class="detail-value student-name" id="doneStudentName"></span>
+        </li>
+        <li id="doneReasonRow" hidden>
+          <span class="detail-key">離校原因</span>
+          <span class="detail-value" id="doneReason"></span>
+        </li>
+        <li id="doneOtherRow" hidden>
+          <span class="detail-key">其他原因補充</span>
+          <span class="detail-value" id="doneOtherReason"></span>
+        </li>
+        <li id="doneTeacherRow" hidden>
+          <span class="detail-key">登記／通報人員</span>
+          <span class="detail-value" id="doneTeacherName"></span>
+        </li>
+      </ul>
+      <div class="btn-stack">
+        <button type="button" class="btn btn-primary" id="newReturnBtn">登記下一筆返校</button>
+        <a class="btn btn-secondary" href="index.html">前往離校通報</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/return.js"></script>
+</body>
+</html>
